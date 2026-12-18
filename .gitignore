@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.venv/
+__pycache__/
+.env
+.DS_Store
+.ipynb_checkpoints/
+data/raw/
+data/processed/
+*.db
+logs/
