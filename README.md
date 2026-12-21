@@ -32,15 +32,9 @@ Likely contributing factors (based on news reports, not tested in this project):
 - **Pandemic-era stays:** some Malaysian workers stayed in Singapore during the border closures instead of commuting.
 
 ### Charts
-charts = [
-    ("Median rent over time (all of Singapore)", "rent_over_time.png"),
-    ("Median rent by town over time", "median_rent_by_town.png"),
-    ("Median rent by town (ranked)", "rent_by_town.png"),
-    ("Rent by flat type", "rent_by_flat_type.png"),
-    ("Median rent: town × flat type", "rent_by_town_flat_type.png"),
-    ("Rent and volume by calendar month", "rent_by_calendar_month.png"),
-]
-for title, file in charts:
-    print(f"#### {title}")
-    print("!" + f"[{title}](reports/{file})")
-    print()
+![Median Rent by Town](reports/median_rent_by_town.png)
+![Median Rent by Flat Type](reports/rent_by_flat_type.png)
+![Median Rent by Town and Flat Type](reports/newplot.png)
+![Rent over time](reports/rent_over_time.png)
+![Seasonal Trends](reports/rent_by_calendar_month.png)
+![Rent by town over time](reports/rent_by_town.png)
