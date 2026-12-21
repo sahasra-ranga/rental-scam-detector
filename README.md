@@ -32,6 +32,7 @@ Likely contributing factors (based on news reports, not tested in this project):
 - **Pandemic-era stays:** some Malaysian workers stayed in Singapore during the border closures instead of commuting.
 
 ### Charts
+#### Median Rent by Town
 ![Median Rent by Town](reports/median_rent_by_town.png)
 ![Median Rent by Flat Type](reports/rent_by_flat_type.png)
 ![Median Rent by Town and Flat Type](reports/newplot.png)
