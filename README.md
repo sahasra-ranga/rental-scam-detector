@@ -31,6 +31,15 @@ Likely contributing factors (based on news reports, not tested in this project):
 - **Returning demand:** foreign workers and expats came back after border restrictions eased, including people who moved from Hong Kong.
 - **Pandemic-era stays:** some Malaysian workers stayed in Singapore during the border closures instead of commuting.
 
+## Fair-price model
+
+**Version 1:** A random forest using town, flat type and time predicted rents with an average error of S$315 a month, the same as a simple median baseline. This suggested that town alone is too broad to capture location, so Version 2 adds street and block.
+
+*Tested on 18,013 rentals from the most recent 6 months (Jun–Nov 2026), which the model did not see during training.*
+
+**Version 2:** Adding street and block, and training only on the latest 24 months, cut the average error to S$283 a month, about 10% better than the baseline. The remaining error is likely partly due to details missing from the data, such as floor level, furnishing and condition.
+
+
 ### Charts
 #### Median Rent by Town
 ![Median Rent by Town](reports/median_rent_by_town.png)
