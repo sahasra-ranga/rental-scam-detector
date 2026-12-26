@@ -1,0 +1,103 @@
+"""Free tests: they use made-up LLM answers, so no API key or money is needed.
+
+Run:  python -m pytest
+"""
+import pytest
+
+from src import checks, flags, score
+from src.normalise import normalise_flat_type, normalise_street, normalise_town
+
+
+def make_facts(**changes):
+    facts = {q: {"answer": "not_mentioned", "quote": ""} for q in flags.QUESTIONS}
+    facts.update(stated_town=None, stated_flat_type=None, stated_monthly_rent=None,
+                 rental_scope="not_mentioned")
+    facts.update(changes)
+    return facts
+
+
+def yes(quote):
+    return {"answer": "yes", "quote": quote}
+
+
+@pytest.fixture
+def fake_price(monkeypatch):
+    """Pretend the fair price is always S$3,000."""
+    def estimate(town, flat_type, block, street_name, asking_rent, listing_date=None):
+        return {"fair": 3000, "gap": (asking_rent - 3000) / 30, "note": "", "row": None}
+    monkeypatch.setattr(checks, "estimate_price", estimate)
+
+
+LISTING = {"town": "Tampines", "flat_type": "4-room", "price": 3000, "contact_method": "in-app chat"}
+
+
+# --- spelling ---
+def test_spelling():
+    assert normalise_town("amk") == "ANG MO KIO"
+    assert normalise_town("Atlantis") is None
+    assert normalise_flat_type("4 room") == "4-ROOM"
+    assert normalise_flat_type("3 bedroom") is None
+    streets = {"LOR 1 TOA PAYOH", "LOR 2 TOA PAYOH"}
+    assert normalise_street("Toa Payoh Lorong 1", streets)[0] == "LOR 1 TOA PAYOH"
+    assert normalise_street("Toa Payoh Lorong 9", streets)[0] is None
+
+
+# --- privacy ---
+def test_personal_details_are_hidden():
+    text = flags.redact("Call Mr Tan at +65 9123 4567 or a@b.com, NRIC S1234567D, R012345A, wa.me/6591234567")
+    for secret in ["Tan", "9123", "a@b.com", "S1234567D", "R012345A", "wa.me"]:
+        assert secret not in text
+
+
+def test_rent_is_not_hidden():
+    assert flags.redact("Rent $3,200, blk 811, 520811") == "Rent $3,200, blk 811, 520811"
+
+
+# --- quotes ---
+def test_invented_quote_becomes_unclear():
+    facts = make_facts(urgency=yes("pay within the hour"), avoids_viewing=yes("I am  Overseas"))
+    checked = flags.verify_quotes(facts, "Sorry, I am overseas.")
+    assert checked["urgency"]["answer"] == "unclear"
+    assert checked["avoids_viewing"]["answer"] == "yes"
+
+
+# --- score ---
+def run(listing, facts, lookup=lambda reg_no: []):
+    results, _ = checks.run_checks(listing, facts, lookup)
+    assert len(results) == 9
+    return score.score_results(results)
+
+
+def test_normal_listing_is_low(fake_price):
+    report = run(LISTING, make_facts(stated_town="Tampines"))
+    assert (report["level"], report["points"]) == ("Low", 0)
+
+
+def test_scammy_listing_is_high(fake_price):
+    facts = make_facts(payment_before_viewing=yes("x"), avoids_viewing=yes("x"))
+    report = run({**LISTING, "price": 1500}, facts)
+    assert (report["level"], report["points"]) == ("High", 9)
+
+
+def test_missing_information_is_not_low(fake_price):
+    assert run({**LISTING, "contact_method": ""}, None)["level"] == "Not enough information"
+
+
+def test_mismatch_is_found(fake_price):
+    report = run(LISTING, make_facts(stated_flat_type="3-room", stated_monthly_rent=2000))
+    assert report["points"] == 2
+    assert "3-ROOM" in report["reasons"][0]["detail"]
+
+
+def test_room_gets_no_price_check(fake_price):
+    report = run({**LISTING, "price": 900}, make_facts(rental_scope="room"))
+    assert report["points"] == 0
+
+
+def test_agent_checks(fake_price):
+    record = {"salesperson_name": "TEST AGENT", "estate_agent_name": "TEST AGENCY"}
+    listing = {**LISTING, "agent_reg_no": "R012345A"}
+    assert run(listing, make_facts(), lambda n: [])["points"] == 3
+    assert run(listing, make_facts(), lambda n: [record])["points"] == 0
+    assert run({**listing, "agent_phone_matches": "No"}, make_facts(), lambda n: [record])["points"] == 4
+    assert run(LISTING, make_facts(claims_agent=yes("agent here")))["points"] == 2
