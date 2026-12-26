@@ -4,14 +4,14 @@ import joblib
 import pandas as pd
 from src import config
 
-def check_price(town, flat_type, block, street_name, asking_rent):
+def check_price(town, flat_type, block, street_name, asking_rent, listing_date=None):
     model = joblib.load(config.ROOT / "models" / "fair_price.joblib")
-    today = date.today()
+    when = pd.to_datetime(listing_date) if listing_date else date.today()
     street_flat = f"{street_name} | {flat_type}"
     row = pd.DataFrame([{
         "town": town, "flat_type": flat_type,
-        "months_since_2021": (today.year - 2021) * 12 + today.month - 1,
-        "month": today.month,
+        "months_since_2021": (when.year - 2021) * 12 + when.month - 1,
+        "month": when.month,
         "street_flat": street_flat,
         "block_flat": f"{block} {street_flat}",
     }])
@@ -27,5 +27,5 @@ if __name__ == "__main__":
     r = pd.read_sql("SELECT * FROM hdb_clean ORDER BY RANDOM() LIMIT 1", con).iloc[0]
     con.close()
     place = (r["town"], r["flat_type"], r["block"], r["street_name"])
-    fair, _ = check_price(*place, r["monthly_rent"])
+    fair, _ = check_price(*place, r["monthly_rent"], r["date"])
     check_price(*place, fair * 0.5)

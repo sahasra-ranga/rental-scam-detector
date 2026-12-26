@@ -1,6 +1,8 @@
 # Rental Fair-Price Estimator + Scam Detector (Singapore)
 Estimates fair HDB rents and flags listings that look like scams.
 
+**Scope:** This project covers whole HDB flats only. Condos and single-room rentals are excluded, because the HDB dataset has no fair-price data for them.
+
 ## Data sources
 - HDB rental approvals via the data.gov.sg API (dataset d_c9f57187485a850908655db0e8cfe651).
 - A small, hand-collected sample of listings and scam reports for labelling (kept private).
