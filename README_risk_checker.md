@@ -2,7 +2,7 @@
 
 Checks a listing for a whole HDB flat and shows **Low, Medium, High** or **Not enough information**, with the reason for every point.
 
-1. **Price:** compares the rent with the fair-price model.
+1. **Price:** compares the rent with the fair-price model. If the model has no recent rentals of that flat type on the street, it uses the town's median rent for the flat type instead, as long as there are at least 10 rentals since December 2024.
 2. **Text:** an LLM (Claude Haiku 5.5) answers fixed questions about the description and chat, such as "does it ask for payment before a viewing?". It must quote the text, and Python rejects any quote that isn't there. The LLM never decides whether a listing is a scam.
 3. **Mismatch:** compares the town, flat type and rent in the text with the listing's own fields.
 4. **Contact and agent:** WhatsApp or another chat app adds no points by itself, because licensed agents and owners use them too. It adds 1 point only next to a serious sign, such as payment before viewing or an agent who isn't on the register. The checker also looks up the agent's registration number on the CEA register (data.gov.sg). You search the phone number on CEA's website yourself and enter what it shows, because the downloadable register has no phone numbers and CEA's terms don't allow automated searches without written permission.

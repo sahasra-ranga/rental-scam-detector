@@ -16,6 +16,8 @@ MODEL_PATH = ROOT / "models" / "fair_price.joblib"
 # The saved model learned from the latest 24 months only. If you retrain it
 # on newer data, move this forward too.
 MODEL_FIRST_MONTH = "2024-12"
+# Fewest rentals needed to use a town's typical rent
+MIN_TOWN_RENTALS = 10
 
 # --- CEA register of property agents (also on data.gov.sg) ---
 CEA_DATASET_ID = "d_07c63be0f37e6e59c07a4ddc2fd87fcb"

@@ -37,6 +37,23 @@ def street_towns():
     con.close()
     return dict(zip(df["street_name"], df["town"]))
 
+
+@lru_cache(maxsize=None)
+def town_rent(town, flat_type):
+    """Typical rent for a town and flat type: (median, number of rentals).
+
+    Uses the same months as the model, without the outliers. The median is the
+    middle rent, so a few unusual rents don't pull it up or down like an average.
+    """
+    con = sqlite3.connect(config.DB_PATH)
+    rents = pd.read_sql(
+        "SELECT monthly_rent FROM hdb_clean "
+        "WHERE town = ? AND flat_type = ? AND date >= ? AND is_outlier = 0",
+        con, params=[town, flat_type, config.MODEL_FIRST_MONTH + "-01"])["monthly_rent"]
+    con.close()
+    return (float(rents.median()) if len(rents) else None), len(rents)
+
+
 def make_row(town, flat_type, block, street_name, when):
     """Build the one-row table the model expects."""
     street_flat = f"{street_name} | {flat_type}"
@@ -53,7 +70,8 @@ def estimate_price(town, flat_type, block, street_name, asking_rent, listing_dat
     """Compare a rent with the fair price.
 
     Returns a dictionary. "fair" and "gap" are None when we can't give a
-    trustworthy estimate, and "note" says why.
+    trustworthy estimate, and "note" says why. "row" is None when the price is
+    the town's typical rent, because then there is no model estimate to explain.
     """
     result = {"fair": None, "gap": None, "note": "", "row": None}
 
@@ -61,6 +79,8 @@ def estimate_price(town, flat_type, block, street_name, asking_rent, listing_dat
     clean_type = normalise_flat_type(flat_type)
     streets, street_flats, block_flats = known_places()
     street, suggestion = normalise_street(street_name, streets)
+    if street is None and not is_blank(street_name):
+        street, _ = normalise_street(street_name, set(street_towns()))   # only older rentals
 
     if clean_town is None and street is not None:
         clean_town = street_towns().get(street)      # work it out from the street
@@ -70,7 +90,7 @@ def estimate_price(town, flat_type, block, street_name, asking_rent, listing_dat
     if clean_type is None:
         result["note"] = "Flat type is missing or not recognised (use e.g. 4-ROOM)."
         return result
-    if street is None:
+    if street is None and (clean_town is None or not is_blank(street_name)):
         hint = f" Did you mean {suggestion}?" if suggestion else ""
         result["note"] = "Street is missing or not in the HDB data (check the spelling, or it may be private housing)." + hint
         return result
@@ -91,13 +111,25 @@ def estimate_price(town, flat_type, block, street_name, asking_rent, listing_dat
         result["note"] = "Asking rent is missing."
         return result
 
+    # The model learned rents street by street. If it never saw this flat type on
+    # this street, its guess is poor, so use the town's typical rent instead.
+    if f"{street} | {clean_type}" not in street_flats:
+        place = f"{clean_type.lower()} flats in {clean_town.title()}"
+        fair, count = town_rent(clean_town, clean_type)
+        if count < config.MIN_TOWN_RENTALS:
+            result["note"] = f"Too few recent rentals of {place} to estimate a fair price ({count} found)."
+            return result
+        why = "No street given" if street is None else "No recent rentals of this flat type on this street"
+        result.update(fair=fair, gap=(float(asking) - fair) / fair * 100,
+                      note=f"{why}, so this is the typical (median) rent of {count:,} {place}. "
+                           "It's a rougher estimate.")
+        return result
+
     block = "" if is_blank(block) else str(block).strip().upper().removesuffix(".0")
     row = make_row(clean_town, clean_type, block, street, when)
     fair = float(load_model().predict(row)[0])
     result.update(fair=fair, gap=(float(asking) - fair) / fair * 100, row=row)
-    if row["street_flat"][0] not in street_flats:
-        result["note"] = "No recent rentals of this flat type on this street, so this is a rough estimate."
-    elif row["block_flat"][0] not in block_flats:
+    if row["block_flat"][0] not in block_flats:
         result["note"] = "Block not in the recent data, so this uses the street and town."
     return result
 

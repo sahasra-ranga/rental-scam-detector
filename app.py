@@ -92,7 +92,7 @@ if submitted:
             for item in items:
                 st.markdown("- " + item.replace("$", "\\$"))
 
-    if report["price"] and report["price"]["fair"]:
+    if report["price"] and report["price"]["row"] is not None:     # only model estimates have SHAP values
         st.subheader("Why this fair price?")
         st.pyplot(price_chart(explain_row(report["price"]["row"])))
         st.caption("SHAP values from the fair-price model. On average the model is off by about S\\$283 a month.")

@@ -4,7 +4,7 @@ Run:  python -m pytest
 """
 import pytest
 
-from src import address, checks, flags, score
+from src import address, checks, flags, predict, score
 from src.normalise import normalise_flat_type, normalise_phone, normalise_street, normalise_town
 
 
@@ -159,3 +159,28 @@ def test_propertyguru_never_lowers_the_score(fake_price):
     record = {"salesperson_name": "TEST AGENT", "estate_agent_name": "TEST AGENCY"}
     copied = {**listing, "agent_reg_no": "R012345A", "agent_phone_matches": "No"}
     assert run(copied, make_facts(), lambda n: [record])["points"] == 4       # real name, wrong phone
+
+
+# --- typical rent for the town ---
+@pytest.fixture
+def fake_town(monkeypatch):
+    """Tampines St 81 has 4-room rentals only. The town has 20 2-room and 3 1-room rentals."""
+    street = "TAMPINES ST 81"
+    monkeypatch.setattr(predict, "known_places", lambda: ({street}, {f"{street} | 4-ROOM"}, set()))
+    monkeypatch.setattr(predict, "street_towns", lambda: {street: "TAMPINES"})
+    monkeypatch.setattr(predict, "town_rent", lambda town, flat: {"2-ROOM": (2400.0, 20)}.get(flat, (2000.0, 3)))
+
+
+def test_new_flat_type_on_a_street_uses_the_town(fake_town):
+    price = predict.estimate_price("Tampines", "2-room", "813", "Tampines Street 81", 2400, "2026-12-01")
+    assert (price["fair"], price["gap"], price["row"]) == (2400, 0, None)
+    assert "20 2-room flats in Tampines" in price["note"]
+    no_street = predict.estimate_price("Tampines", "2-room", "", "", 1200, "2026-12-01")
+    assert no_street["gap"] == -50
+
+
+def test_no_town_rent_without_enough_evidence(fake_town):
+    few = predict.estimate_price("Tampines", "1-room", "813", "Tampines Street 81", 2000, "2026-12-01")
+    private = predict.estimate_price("Marine Parade", "2-room", "", "Meyer Place", 2000, "2026-12-01")
+    assert few["fair"] is None and "Too few" in few["note"]
+    assert private["fair"] is None
