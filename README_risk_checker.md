@@ -5,8 +5,9 @@ Checks a listing for a whole HDB flat and shows **Low, Medium, High** or **Not e
 1. **Price:** compares the rent with the fair-price model.
 2. **Text:** an LLM (Claude Haiku 5.5) answers fixed questions about the description and chat, such as "does it ask for payment before a viewing?". It must quote the text, and Python rejects any quote that isn't there. The LLM never decides whether a listing is a scam.
 3. **Mismatch:** compares the town, flat type and rent in the text with the listing's own fields.
-4. **Contact and agent:** WhatsApp or another chat app adds no points by itself, because licensed agents and owners use them too. It adds 1 point only next to a serious sign, such as payment before viewing or an agent who isn't on the register. The checker also looks up the agent's registration number on the CEA register (data.gov.sg). The phone number is compared by hand, because the downloadable register doesn't include phone numbers.
-5. **Score:** adds points that I set by judgement in `src/score.py`. A chart shows which reasons added the most.
+4. **Contact and agent:** WhatsApp or another chat app adds no points by itself, because licensed agents and owners use them too. It adds 1 point only next to a serious sign, such as payment before viewing or an agent who isn't on the register. The checker also looks up the agent's registration number on the CEA register (data.gov.sg). You search the phone number on CEA's website yourself and enter what it shows, because the downloadable register has no phone numbers and CEA's terms don't allow automated searches without written permission.
+5. **Source:** Facebook and Carousell add no points alone, because genuine owners post there too. They add 1 point next to a serious sign. PropertyGuru never lowers the score, because agents can be impersonated.
+6. **Score:** adds points that I set by judgement in `src/score.py`. A chart shows which reasons added the most.
 
 SHAP explains the fair-price model. It isn't used for the risk score, which is a sum of visible points and not a trained model.
 

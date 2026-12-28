@@ -54,6 +54,18 @@ def normalise_flat_type(value):
     return f"{match.group(1)}-ROOM" if match else None
 
 
+def normalise_phone(value):
+    """Return a Singapore number as "9123 4567", or None if it isn't one.
+
+    Accepts "+65 9123-4567", "6591234567" and "wa.me/6591234567".
+    """
+    if is_blank(value):
+        return None
+    text = re.sub(r"^(https?://)?wa\.me/", "", str(value).strip(), flags=re.IGNORECASE)
+    match = re.fullmatch(r"(?:\+?65)?([3689]\d{7})", re.sub(r"[\s().-]", "", text))
+    return f"{match.group(1)[:4]} {match.group(1)[4:]}" if match else None
+
+
 def _street_words(street):
     text = str(street).upper().replace(",", " ").replace("\u2019", "'")
     return [STREET_WORDS.get(word, word) for word in text.split()]

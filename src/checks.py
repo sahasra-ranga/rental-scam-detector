@@ -109,10 +109,14 @@ def check_text(facts):
 
 # ---------- Contact method ----------
 # Licensed agents and owners use chat apps too, so a chat app alone adds no
-# points. It counts only next to one of these, because asking for money or ID
+# points. It counts only next to a serious sign, because asking for money or ID
 # over WhatsApp is the pattern in the SPF and CEA rental scam warnings.
-SERIOUS_WITH_CHAT = {"payment_before_viewing", "sensitive_info",
-                     "agent_no_number", "agent_not_found", "agent_phone"}
+SERIOUS_SIGNS = {"payment_before_viewing", "sensitive_info",
+                 "agent_no_number", "agent_not_found", "agent_phone"}
+
+
+def has_serious_sign(results):
+    return any(r["status"] == "flag" and r["name"] in SERIOUS_SIGNS for r in results)
 
 
 def check_contact(listing, facts, other_results):
@@ -124,12 +128,39 @@ def check_contact(listing, facts, other_results):
             return result("contact", "ok", f"Contact is through {method}.")
         return result("contact", "unknown", "Contact method not given.")
 
-    if any(r["status"] == "flag" and r["name"] in SERIOUS_WITH_CHAT for r in other_results):
+    if has_serious_sign(other_results):
         return result("contact", "flag", "Uses a chat app, together with another serious warning sign.")
     if any(r["status"] == "ok" and r["name"] == "agent_phone" for r in other_results):
         return result("contact", "ok", "Uses a chat app, and the phone number is on the CEA register.")
     return result("contact", "unknown", "Uses a chat app. That's normal, so it adds no points, but "
                   "check who is behind the number before you pay.")
+
+
+# ---------- Where the listing was posted ----------
+# Anyone can post on these. Plenty of real owners do, so like a chat app, the
+# site alone adds no points and counts only next to a serious sign.
+OPEN_SITES = {"facebook": "Facebook", "fb": "Facebook", "carousell": "Carousell"}
+
+
+def check_source(listing, other_results):
+    """Run this after the text and agent checks."""
+    source = "" if is_blank(listing.get("source")) else str(listing["source"]).strip()
+    words = re.findall(r"[a-z]+", source.lower())
+    site = next((name for word, name in OPEN_SITES.items() if word in words), None)
+    if site:
+        if has_serious_sign(other_results):
+            return result("source", "flag", f"Posted on {site}, together with another serious warning sign.")
+        return result("source", "unknown", f"Posted on {site}, where anyone can post. That adds no points, "
+                      "but check who the poster is.")
+    if "propertyguru" in "".join(words):
+        if is_blank(listing.get("agent_reg_no")):
+            return result("source", "unknown", "Posted on PropertyGuru, where listings mostly come from "
+                          "registered agents. Ask for the agent's registration number.")
+        return result("source", "ok", "Posted on PropertyGuru, where listings mostly come from registered "
+                      "agents. Agents can be impersonated, so still check the phone number.")
+    if source:
+        return result("source", "unknown", f"Posted on {source}. No rule for this site.")
+    return result("source", "unknown", "You didn't say where the listing was posted.")
 
 
 # ---------- Agent ----------
@@ -189,11 +220,12 @@ def check_agent(listing, facts, lookup=look_up_agent):
 
 
 def run_checks(listing, facts, lookup=look_up_agent):
-    """Run everything. Returns (list of 9 results, price details)."""
+    """Run everything. Returns (list of 10 results, price details)."""
     price_result, price = check_price_gap(listing, facts)
     results = [price_result, check_mismatch(listing, facts), *check_text(facts),
                *check_agent(listing, facts, lookup)]
-    results.append(check_contact(listing, facts, results))
+    contact, source = check_contact(listing, facts, results), check_source(listing, results)
+    results += [contact, source]
     return results, price
 
 

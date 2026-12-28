@@ -20,13 +20,14 @@ POINTS = {
     "urgency": (1, "Pressure to act fast"),
     "sensitive_info": (2, "Asks for ID or bank details"),
     "contact": (1, "Chat app plus a serious sign"),
+    "source": (1, "Open site plus a serious sign"),
     "agent_no_number": (2, "Agent gives no reg number"),
     "agent_not_found": (3, "Agent not on CEA register"),
     "agent_phone": (4, "Agent's phone doesn't match"),
 }
 MEDIUM_FROM = 3
 HIGH_FROM = 6
-MIN_KNOWN = 5     # need answers to at least 5 of the 9 checks to say "Low"
+MIN_KNOWN = 5     # need answers to at least 5 of the 10 checks to say "Low"
 
 
 def score_results(results):

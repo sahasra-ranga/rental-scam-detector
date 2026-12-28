@@ -7,7 +7,7 @@ from src.address import AddressError, find_address
 from src.charts import points_chart, price_chart
 from src.explain_price import explain_row
 from src.flags import FlagsError
-from src.normalise import FLAT_TYPES, TOWNS
+from src.normalise import FLAT_TYPES, TOWNS, normalise_phone
 from src.score import check_listing
 
 st.set_page_config(page_title="HDB rental risk checker")
@@ -29,6 +29,22 @@ if address is None:
                    "block": st.text_input("Block"),
                    "street_name": st.text_input("Street", placeholder="Tampines Street 81")}
 
+# Outside the form too, so the CEA question appears as soon as you enter a number
+agent_phone = st.text_input("Phone or WhatsApp number that contacted you", placeholder="9123 4567")
+phone_matches = ""
+if agent_phone.strip():
+    clean_phone = normalise_phone(agent_phone)
+    if clean_phone is None:
+        st.warning("That isn't a Singapore phone number (8 digits starting with 3, 6, 8 or 9).")
+    else:
+        st.write("Copy the number, then search it in the Public Register on the CEA website (cea.gov.sg):")
+        st.code(clean_phone.replace(" ", ""), language=None)
+        cea_answers = {"Not checked yet": "", "This agent's own profile": "Yes",
+                       "No result, or a different agent": "No"}
+        phone_matches = cea_answers[st.radio("What did CEA show?", list(cea_answers))]
+        st.caption("CEA doesn't allow apps to search for you. The number stays on this page: "
+                   "it isn't saved or sent anywhere.")
+
 with st.form("listing"):
     description = st.text_area("Listing description", height=150)
     chat_text = st.text_area("Chat messages (optional)", height=80)
@@ -40,12 +56,9 @@ with st.form("listing"):
     listing_date = left.date_input("Listing date", value=date.today())
     contact_method = right.selectbox("Contact method", ["In-app chat", "Phone call", "WhatsApp",
                                                         "Telegram", "WeChat"], index=None)
-    agent_reg_no = st.text_input("Agent registration number", placeholder="R012345A")
-    phone_matches = st.radio("Does the agent's phone or WhatsApp number match the CEA public register?",
-                             ["Not checked", "Yes", "No"], horizontal=True)
-    st.caption("[How to check a number with CEA](https://www.cea.gov.sg/consumers/engaging-a-property-agent/"
-               "check-if-your-property-agent-is-registered/). Search the number you were contacted from. "
-               "A real agent's name and registration number can be copied.")
+    source = left.selectbox("Where was it posted?", ["PropertyGuru", "99.co", "Facebook", "Carousell", "Other"],
+                            index=None)
+    agent_reg_no = right.text_input("Agent registration number", placeholder="R012345A")
     submitted = st.form_submit_button("Check listing", type="primary")
 
 if submitted:
@@ -54,7 +67,7 @@ if submitted:
         **address,
         "listing_date": str(listing_date) if listing_date else None,
         "contact_method": contact_method, "agent_reg_no": agent_reg_no,
-        "agent_phone_matches": "" if phone_matches == "Not checked" else phone_matches,
+        "agent_phone_matches": phone_matches, "source": source,
     }
     try:
         with st.spinner("Checking..."):

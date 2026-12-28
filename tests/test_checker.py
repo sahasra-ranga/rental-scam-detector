@@ -5,7 +5,7 @@ Run:  python -m pytest
 import pytest
 
 from src import address, checks, flags, score
-from src.normalise import normalise_flat_type, normalise_street, normalise_town
+from src.normalise import normalise_flat_type, normalise_phone, normalise_street, normalise_town
 
 
 def make_facts(**changes):
@@ -77,7 +77,7 @@ def test_invented_quote_becomes_unclear():
 # --- score ---
 def run(listing, facts, lookup=lambda reg_no: []):
     results, _ = checks.run_checks(listing, facts, lookup)
-    assert len(results) == 9
+    assert len(results) == 10
     return score.score_results(results)
 
 
@@ -136,3 +136,26 @@ def test_phone_check_without_a_registration_number(fake_price):
     assert run({**listing, "agent_phone_matches": "Yes"}, make_facts())["points"] == 0
     assert run({**listing, "agent_phone_matches": "No"}, make_facts())["points"] == 0    # could be an owner
     assert run({**listing, "agent_phone_matches": "No"}, agent)["points"] == 7           # 2 + 4 + 1
+
+
+# --- phone number and source ---
+def test_phone_spelling():
+    for text in ["91234567", "+65 9123 4567", "9123-4567", "https://wa.me/6591234567"]:
+        assert normalise_phone(text) == "9123 4567"
+    for text in ["", "1234", "+44 7911 123456", "51234567"]:
+        assert normalise_phone(text) is None
+
+
+def test_open_site_alone_adds_no_points(fake_price):
+    for site in ["Facebook", "FB group", "Carousell"]:
+        assert run({**LISTING, "source": site}, make_facts())["points"] == 0
+        assert run({**LISTING, "source": site}, make_facts(payment_before_viewing=yes("x")))["points"] == 4
+
+
+def test_propertyguru_never_lowers_the_score(fake_price):
+    listing = {**LISTING, "source": "PropertyGuru"}
+    assert run(listing, make_facts())["points"] == 0
+    assert run(listing, make_facts(payment_before_viewing=yes("x")))["points"] == 3
+    record = {"salesperson_name": "TEST AGENT", "estate_agent_name": "TEST AGENCY"}
+    copied = {**listing, "agent_reg_no": "R012345A", "agent_phone_matches": "No"}
+    assert run(copied, make_facts(), lambda n: [record])["points"] == 4       # real name, wrong phone
