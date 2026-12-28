@@ -19,7 +19,7 @@ POINTS = {
     "avoids_viewing": (3, "Avoids in-person viewing"),
     "urgency": (1, "Pressure to act fast"),
     "sensitive_info": (2, "Asks for ID or bank details"),
-    "contact": (1, "Moves to a chat app"),
+    "contact": (1, "Chat app plus a serious sign"),
     "agent_no_number": (2, "Agent gives no reg number"),
     "agent_not_found": (3, "Agent not on CEA register"),
     "agent_phone": (4, "Agent's phone doesn't match"),

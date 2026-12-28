@@ -20,6 +20,12 @@ MODEL_FIRST_MONTH = "2024-12"
 # --- CEA register of property agents (also on data.gov.sg) ---
 CEA_DATASET_ID = "d_07c63be0f37e6e59c07a4ddc2fd87fcb"
 
+# --- Postal code -> address (two more HDB files on data.gov.sg) ---
+POSTAL_CODES_CSV = ROOT / "data" / "hdb_postal_codes.csv"
+HDB_BLOCKS_DATASET_ID = "d_17f5382f26140b1fdae0ba2ef6239d2f"      # HDB Property Information
+HDB_BUILDINGS_DATASET_ID = "d_16b157c52ed637edd6ba1232e026258d"   # HDB Existing Building
+DOWNLOAD_URL = "https://api-open.data.gov.sg/v1/public/api/datasets/{}/poll-download"
+
 # --- LLM that reads the listing text ---
 LLM_MODEL = "claude-haiku-5-5"
 LLM_INPUT_USD_PER_MILLION = 0.10    # prices checked 25 Dec 2026

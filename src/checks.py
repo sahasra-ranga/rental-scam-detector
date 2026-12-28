@@ -108,15 +108,28 @@ def check_text(facts):
 
 
 # ---------- Contact method ----------
-def check_contact(listing, facts):
+# Licensed agents and owners use chat apps too, so a chat app alone adds no
+# points. It counts only next to one of these, because asking for money or ID
+# over WhatsApp is the pattern in the SPF and CEA rental scam warnings.
+SERIOUS_WITH_CHAT = {"payment_before_viewing", "sensitive_info",
+                     "agent_no_number", "agent_not_found", "agent_phone"}
+
+
+def check_contact(listing, facts, other_results):
+    """Run this last: it needs the results of the text and agent checks."""
     method = "" if is_blank(listing.get("contact_method")) else str(listing["contact_method"])
-    if any(app in method.lower() for app in CHAT_APPS):
-        return result("contact", "flag", f"Contact is through {method}, outside the listing site.")
-    if facts and facts["off_platform"]["answer"] == "yes":
-        return result("contact", "flag", f'Moves you to a chat app: "{facts["off_platform"]["quote"]}"')
-    if method:
-        return result("contact", "ok", f"Contact is through {method}.")
-    return result("contact", "unknown", "Contact method not given.")
+    asks_to_move = bool(facts) and facts["off_platform"]["answer"] == "yes"
+    if not asks_to_move and not any(app in method.lower() for app in CHAT_APPS):
+        if method:
+            return result("contact", "ok", f"Contact is through {method}.")
+        return result("contact", "unknown", "Contact method not given.")
+
+    if any(r["status"] == "flag" and r["name"] in SERIOUS_WITH_CHAT for r in other_results):
+        return result("contact", "flag", "Uses a chat app, together with another serious warning sign.")
+    if any(r["status"] == "ok" and r["name"] == "agent_phone" for r in other_results):
+        return result("contact", "ok", "Uses a chat app, and the phone number is on the CEA register.")
+    return result("contact", "unknown", "Uses a chat app. That's normal, so it adds no points, but "
+                  "check who is behind the number before you pay.")
 
 
 # ---------- Agent ----------
@@ -131,19 +144,31 @@ def look_up_agent(reg_no):
     return response.json()["result"]["records"]
 
 
+def check_agent_phone(listing):
+    """The downloadable register has no phone numbers, so you check this by hand."""
+    phone = "" if is_blank(listing.get("agent_phone_matches")) else str(listing["agent_phone_matches"]).strip().lower()
+    if phone in ("no", "false", "0", "0.0"):
+        return result("agent_phone", "flag", "The phone number isn't the one CEA lists for this agent.")
+    if phone in ("yes", "true", "1", "1.0"):
+        return result("agent_phone", "ok", "The phone number matches the CEA register.")
+    return result("agent_phone", "unknown", "Compare the phone number with the CEA public register yourself.")
+
+
 def check_agent(listing, facts, lookup=look_up_agent):
     """Two checks: is the number on the register, and does the phone match?"""
     reg_no = "" if is_blank(listing.get("agent_reg_no")) else str(listing["agent_reg_no"]).strip().upper()
     if not reg_no:
         if facts and facts["claims_agent"]["answer"] == "yes":
             return [result("agent_no_number", "flag", "Says they are an agent but gives no registration number."),
-                    result("agent_phone", "unknown", "No registration number, so the phone can't be checked.")]
+                    check_agent_phone(listing)]
         if facts and facts["claims_agent"]["answer"] == "no":
             detail = "Says no agent is involved, so there is no register to check."
         else:
             detail = "No agent registration number given."
-        return [result("agent", "unknown", detail),
-                result("agent_phone", "unknown", "No agent number, so there is no phone number to compare.")]
+        phone_check = check_agent_phone(listing)
+        if phone_check["status"] != "ok":      # an owner's phone isn't on the register, and that's fine
+            phone_check = result("agent_phone", "unknown", "No agent named, so there is no register entry to compare.")
+        return [result("agent", "unknown", detail), phone_check]
 
     if not re.fullmatch(r"[RP]\d{6}[A-Z]", reg_no):
         register = result("agent_not_found", "flag", f"{reg_no} is not a valid registration number format.")
@@ -160,22 +185,15 @@ def check_agent(listing, facts, lookup=look_up_agent):
             else:
                 register = result("agent_not_found", "flag", f"{reg_no} is not on the CEA register.")
 
-    # The downloadable register has no phone numbers, so you check this by hand
-    phone = "" if is_blank(listing.get("agent_phone_matches")) else str(listing["agent_phone_matches"]).strip().lower()
-    if phone in ("no", "false", "0", "0.0"):
-        phone_check = result("agent_phone", "flag", "The phone number isn't the one CEA lists for this agent.")
-    elif phone in ("yes", "true", "1", "1.0"):
-        phone_check = result("agent_phone", "ok", "The phone number matches the CEA register.")
-    else:
-        phone_check = result("agent_phone", "unknown", "Compare the phone number with the CEA public register yourself.")
-    return [register, phone_check]
+    return [register, check_agent_phone(listing)]
 
 
 def run_checks(listing, facts, lookup=look_up_agent):
     """Run everything. Returns (list of 9 results, price details)."""
     price_result, price = check_price_gap(listing, facts)
     results = [price_result, check_mismatch(listing, facts), *check_text(facts),
-               check_contact(listing, facts), *check_agent(listing, facts, lookup)]
+               *check_agent(listing, facts, lookup)]
+    results.append(check_contact(listing, facts, results))
     return results, price
 
 

@@ -4,7 +4,7 @@ Run:  python -m pytest
 """
 import pytest
 
-from src import checks, flags, score
+from src import address, checks, flags, score
 from src.normalise import normalise_flat_type, normalise_street, normalise_town
 
 
@@ -29,6 +29,19 @@ def fake_price(monkeypatch):
 
 
 LISTING = {"town": "Tampines", "flat_type": "4-room", "price": 3000, "contact_method": "in-app chat"}
+
+
+# --- postal code ---
+def test_postal_code_gives_address():
+    expected = {"block": "813", "street_name": "TAMPINES ST 81", "town": "TAMPINES"}
+    assert address.find_address("520813") == expected
+    assert address.find_address(" S(520813) ") == expected
+
+
+@pytest.mark.parametrize("bad", ["", "5208", "999999"])
+def test_bad_postal_code_is_refused(bad):
+    with pytest.raises(address.AddressError):
+        address.find_address(bad)
 
 
 # --- spelling ---
@@ -101,3 +114,25 @@ def test_agent_checks(fake_price):
     assert run(listing, make_facts(), lambda n: [record])["points"] == 0
     assert run({**listing, "agent_phone_matches": "No"}, make_facts(), lambda n: [record])["points"] == 4
     assert run(LISTING, make_facts(claims_agent=yes("agent here")))["points"] == 2
+
+
+# --- chat apps ---
+def test_whatsapp_alone_adds_no_points(fake_price):
+    whatsapp = {**LISTING, "contact_method": "WhatsApp"}
+    assert run(whatsapp, make_facts())["points"] == 0
+    assert run(LISTING, make_facts(off_platform=yes("WhatsApp me")))["points"] == 0
+    assert run({**whatsapp, "price": 2250}, make_facts())["points"] == 2      # only the price counts
+
+
+def test_whatsapp_counts_with_a_serious_sign(fake_price):
+    whatsapp = {**LISTING, "contact_method": "WhatsApp"}
+    assert run(whatsapp, make_facts(payment_before_viewing=yes("x")))["points"] == 4     # 3 + 1
+    assert run(LISTING, make_facts(payment_before_viewing=yes("x")))["points"] == 3
+
+
+def test_phone_check_without_a_registration_number(fake_price):
+    listing = {**LISTING, "contact_method": "WhatsApp"}
+    agent = make_facts(claims_agent=yes("agent here"))
+    assert run({**listing, "agent_phone_matches": "Yes"}, make_facts())["points"] == 0
+    assert run({**listing, "agent_phone_matches": "No"}, make_facts())["points"] == 0    # could be an owner
+    assert run({**listing, "agent_phone_matches": "No"}, agent)["points"] == 7           # 2 + 4 + 1
