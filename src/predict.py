@@ -29,6 +29,13 @@ def known_places():
     streets = {s.split(" | ")[0] for s in street_flats}
     return streets, set(street_flats), set(block_flats)
 
+@lru_cache(maxsize=1)
+def street_towns():
+    """Which town each street is in, e.g. {"LOR 1 TOA PAYOH": "TOA PAYOH"}."""
+    con = sqlite3.connect(config.DB_PATH)
+    df = pd.read_sql("SELECT DISTINCT street_name, town FROM hdb_clean", con)
+    con.close()
+    return dict(zip(df["street_name"], df["town"]))
 
 def make_row(town, flat_type, block, street_name, when):
     """Build the one-row table the model expects."""
@@ -55,7 +62,9 @@ def estimate_price(town, flat_type, block, street_name, asking_rent, listing_dat
     streets, street_flats, block_flats = known_places()
     street, suggestion = normalise_street(street_name, streets)
 
-    if clean_town is None:
+    if clean_town is None and street is not None:
+        clean_town = street_towns().get(street)      # work it out from the street
+    if clean_town is None and street is not None:
         result["note"] = "Town is missing or not an HDB town name."
         return result
     if clean_type is None:
@@ -63,7 +72,7 @@ def estimate_price(town, flat_type, block, street_name, asking_rent, listing_dat
         return result
     if street is None:
         hint = f" Did you mean {suggestion}?" if suggestion else ""
-        result["note"] = "Street is missing or not in the HDB data." + hint
+        result["note"] = "Street is missing or not in the HDB data (check the spelling, or it may be private housing)." + hint
         return result
 
     if is_blank(listing_date):
