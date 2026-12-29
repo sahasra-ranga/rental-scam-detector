@@ -306,6 +306,7 @@ Phone numbers, emails, links, NRICs and agent registration numbers are hidden be
 - Test the checker on more genuine listings to measure false alarms.
 - Retrain the model about every 3 months.
 - Add distance to the nearest MRT station, including when each station opened.
+- Find a way to verify if agent's mobile number matches CEA registry without breaching their privacy rules.
 
 ## Citations
 
