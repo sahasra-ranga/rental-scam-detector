@@ -3,12 +3,14 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
 BLUE, RED = "#257de0", "#ec4647"
+PLUM, CARD = "#6D2E5B", "#FFFDF8"      # match the demo page
 INK, GREY, GRID = "#191919", "#666666", "#e6e6e6"
 
 
 def _bar_chart(labels, values, colors, value_labels, title, xlabel):
-    fig = Figure(figsize=(8, 1.5 + 0.45 * len(labels)), layout="constrained")
+    fig = Figure(figsize=(8, 1.5 + 0.45 * len(labels)), layout="constrained", facecolor=CARD)
     ax = fig.subplots()
+    ax.set_facecolor(CARD)
     ax.barh(range(len(labels)), values, color=colors, height=0.5, zorder=2)
     ax.set_yticks(range(len(labels)), labels, color=INK)
     ax.invert_yaxis()                      # biggest at the top
@@ -35,7 +37,7 @@ def points_chart(report):
         return None
     labels = [r["label"] for r in report["reasons"]]
     values = [r["points"] for r in report["reasons"]]
-    fig, ax = _bar_chart(labels, values, BLUE, [f"+{v}" for v in values],
+    fig, ax = _bar_chart(labels, values, PLUM, [f"+{v}" for v in values],
                          f"{report['level']} risk: {report['points']} points", "Points added")
     ax.set_xlim(0, max(values) * 1.15)
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))

@@ -1,0 +1,9 @@
+# Cream and plum colours for the demo page (app.py)
+[theme]
+base = "light"
+primaryColor = "#6D2E5B"
+backgroundColor = "#FBF6EC"
+secondaryBackgroundColor = "#FFFDF8"
+textColor = "#33262F"
+borderColor = "#E6DAC6"
+showWidgetBorder = true

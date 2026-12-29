@@ -9,6 +9,7 @@ from src.explain_price import explain_row
 from src.flags import FlagsError
 from src.normalise import FLAT_TYPES, TOWNS, is_blank, normalise_phone
 from src.score import check_listing
+from src.style import HEADINGS_CSS, price_cards, risk_badge
 
 
 def missing_fields(listing):
@@ -30,6 +31,7 @@ def missing_fields(listing):
 
 
 st.set_page_config(page_title="HDB rental risk checker")
+st.html(HEADINGS_CSS)
 st.title("HDB rental risk checker")
 st.write("Paste a listing for a whole HDB flat to see warning signs and the reasons behind them.")
 st.caption("Fields marked * are compulsory. For the address, give a postal code or a block and street.")
@@ -102,10 +104,8 @@ if submitted:
         st.error(str(error))
         st.stop()
 
-    boxes = {"High": st.error, "Medium": st.warning, "Low": st.success}
-    show = boxes.get(report["level"], st.info)
-    show(f"**{report['level']}{' risk' if report['level'] in boxes else ''}**: {report['points']} points, "
-         f"{report['known']} of {report['checks']} checks answered")
+    st.html(risk_badge(report))
+    st.html(price_cards(price, report["price"]))
     st.caption("This is a risk signal, not proof, and it doesn't say that anyone is a scammer. "
                "Low doesn't mean safe: always view the flat and check the owner or agent before paying.")
 
